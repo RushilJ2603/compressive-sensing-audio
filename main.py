@@ -3,6 +3,7 @@ import os
 import numpy as np
 import pandas as pd
 from tqdm import tqdm
+from scipy.signal import chirp  # Added for automatic audio generation
 from src.utils import load_audio, save_audio, calculate_snr, calculate_cr
 from src.codec import CompressiveSensingCodec
 from src.visualization import plot_waveforms, plot_benchmark_results
@@ -54,9 +55,22 @@ def run_benchmark_sweep(data_dir, N=256):
     results = []
     
     files = [f for f in os.listdir(data_dir) if f.endswith('.wav')]
+    
+    # NEW: Automatically generate test files if the folder is empty
     if not files:
-        print("No .wav files found in data directory. Please add some to run the benchmark.")
-        return
+        print("No .wav files found. Generating test files automatically...")
+        t = np.linspace(0, 1, 8000)
+        
+        # 1. Generate a 440Hz Sine Wave
+        tone = np.sin(2 * np.pi * 440 * t)
+        save_audio(os.path.join(data_dir, 'auto_test_tone.wav'), 8000, tone)
+        
+        # 2. Generate a Frequency Sweep (Chirp) from 100Hz to 2000Hz
+        sweep = chirp(t, f0=100, f1=2000, t1=1, method='linear')
+        save_audio(os.path.join(data_dir, 'auto_test_sweep.wav'), 8000, sweep)
+        
+        # Refresh the file list
+        files = [f for f in os.listdir(data_dir) if f.endswith('.wav')]
 
     for file in files:
         filepath = os.path.join(data_dir, file)
