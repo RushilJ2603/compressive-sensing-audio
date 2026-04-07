@@ -3,31 +3,22 @@ from scipy.io import wavfile
 import os
 
 def load_audio(filepath):
-    """Loads a mono audio file, normalizes it, and returns the sample rate and data."""
-    if not os.path.exists(filepath):
-        raise FileNotFoundError(f"Audio file not found: {filepath}")
-        
-    sample_rate, data = wavfile.read(filepath)
+    """Load WAV file, convert to mono, normalize to [-1, 1]."""
+    sr, data = wavfile.read(filepath)
     if len(data.shape) > 1:
-        data = data.mean(axis=1) # Convert to mono
-        
-    data = data / np.max(np.abs(data)) # Normalize
-    return sample_rate, data
+        data = data.mean(axis=1)
+    return sr, data / np.max(np.abs(data))
 
-def save_audio(filepath, sample_rate, data):
-    """Saves normalized audio data back to a 16-bit PCM .wav file."""
+def save_audio(filepath, sr, data):
+    """Save signal as 16-bit PCM WAV."""
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
-    data_int16 = np.int16(data * 32767)
-    wavfile.write(filepath, sample_rate, data_int16)
+    wavfile.write(filepath, sr, np.int16(data * 32767))
 
 def calculate_snr(original, recovered):
-    """Calculates SNR in dB based on the paper's formula."""
-    numerator = np.sum(original ** 2)
-    denominator = np.sum((original - recovered) ** 2)
-    if denominator == 0:
-        return float('inf')
-    return 10 * np.log10(numerator / denominator)
+    """Compute Signal-to-Noise Ratio in dB."""
+    noise = original - recovered
+    return 10 * np.log10(np.sum(original**2) / (np.sum(noise**2) + 1e-10))
 
 def calculate_cr(N, m):
-    """Calculates the Compression Ratio."""
+    """Compute compression ratio N/m."""
     return N / m

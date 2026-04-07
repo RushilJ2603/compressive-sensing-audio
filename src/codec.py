@@ -1,42 +1,27 @@
 import numpy as np
-import scipy.fft as fft
+from scipy import fft
 import cvxpy as cp
 
 class CompressiveSensingCodec:
+    """Compressive Sensing codec using DCT sparsity and l1-minimization recovery."""
+
     def __init__(self, N=256, m=64):
-        """
-        Initializes the CS Codec.
-        :param N: Frame length (default 256 as per paper)
-        :param m: Number of measurements (determines compression ratio)
-        """
         self.N = N
         self.m = m
-        # Generate the sensing matrix once per codec instantiation
-        self.Psi = np.random.randn(self.m, self.N) / np.sqrt(self.m)
-        
-    def compress(self, frame):
-        """Transforms to sparse domain and applies sensing matrix."""
-        # Ensure frame is exactly N length
-        if len(frame) != self.N:
-            frame = np.pad(frame, (0, self.N - len(frame)), 'constant')
-            
-        # Transform to sparse domain (DCT)
-        sparse_a = fft.dct(frame, norm='ortho')
-        
-        # Compress
-        A_comp = self.Psi @ sparse_a
-        return A_comp
+        self.sensing_matrix = np.random.randn(m, N) / np.sqrt(m)
 
-    def recover(self, A_comp):
-        """Recovers the frame using l1-minimization (Basis Pursuit)."""
+    def compress(self, frame):
+        """Transform to DCT domain and apply sensing matrix."""
+        sparse_coeffs = fft.dct(frame, norm='ortho')
+        return self.sensing_matrix @ sparse_coeffs
+
+    def recover(self, compressed):
+        """Recover signal via l1-minimization (Basis Pursuit) and inverse DCT."""
         x = cp.Variable(self.N)
-        objective = cp.Minimize(cp.norm1(x))
-        constraints = [self.Psi @ x == A_comp]
-        
+        objective = cp.Minimize(cp.norm(x, 1))
+        constraints = [self.sensing_matrix @ x == compressed]
         prob = cp.Problem(objective, constraints)
-        # SCS solver is highly optimized for this type of convex problem
         prob.solve(solver=cp.SCS, verbose=False)
-        
-        # Inverse transform
-        recovered_frame = fft.idct(x.value, norm='ortho')
-        return recovered_frame
+
+        recovered_coeffs = np.array(x.value).flatten()
+        return fft.idct(recovered_coeffs, norm='ortho')
